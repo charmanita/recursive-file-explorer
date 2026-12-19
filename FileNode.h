@@ -1,6 +1,7 @@
 #ifndef FILENODE_H
 #define FILENODE_H
 
+#include <cstdint> // Used for larger file sizes.
 #include <string>
 #include <filesystem>
 using namespace std;
@@ -9,7 +10,7 @@ struct Node
 {
     string name;
     bool isDir;
-    int size;          // The sizes of files, not folders.
+    uintmax_t size;    // The sizes of files, not folders.
     Node *firstChild;  // head of folder's child list.
     Node *nextSibling; // next item in same folder.
 

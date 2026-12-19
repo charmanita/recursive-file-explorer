@@ -10,7 +10,7 @@ namespace fs = filesystem; // Using fs as a shortcut for filesystem header.
 Node *makeDir(const string &name) { return new Node(name, true); }
 
 // Function for making a file.
-Node *makeFile(const string &name, int size) { return new Node(name, false, size); }
+Node *makeFile(const string &name, uintmax_t size) { return new Node(name, false, size); }
 
 // Add Child function adds a file.
 void addChild(Node *parent, Node *child)
@@ -40,7 +40,7 @@ Node *buildFromPath(const fs::path &p)
     if (!fs::is_directory(p, ec))
     {
         auto size = fs::file_size(p, ec);
-        return makeFile(p.filename().string(), ec ? 0 : static_cast<int>(size));
+        return makeFile(p.filename().string(), ec ? 0 : size);
     }
 
     // Recursive case: a directory.
@@ -70,12 +70,12 @@ void printTree(const Node *node, int depth)
         printTree(c, depth + 1);
 }
 // Return total size of directory.
-int totalSize(const Node *node)
+uintmax_t totalSize(const Node *node)
 {
     if (!node->isDir)
         return node->size;
 
-    int sum = 0; // local, fresh per call.
+    uintmax_t sum = 0; // local, fresh per call.
     for (const Node *c = node->firstChild; c != nullptr; c = c->nextSibling)
         sum += totalSize(c);
     return sum;
