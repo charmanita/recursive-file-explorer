@@ -35,6 +35,59 @@ bool prompt(const string &message, string &input)
     return static_cast<bool>(getline(cin, input));
 }
 
+/* This function is called whenever the starting folder is not found.
+   Lets user type path or have folder created.
+*/
+
+Node *chooseStartFolder(fs::path &target)
+{
+    while (true)
+    {
+        cout << "\nStarting folder is not found, what would you like to do?\n"
+             << "1. Type in a folder name.\n"
+             << "2. Create \"" << target.string() << "\" for me\n"
+             << "3. Exit\n";
+        int choice = getIntegerInput("Please choose an option:\n");
+
+        if (choice == 1)
+        {
+            string input;
+            if (!prompt("Path: ", input) || input.empty())
+                continue;
+            Node *root = loadTree(input); // Prints its own error if the path is bad.
+            if (root != nullptr)
+            {
+                target = fs::canonical(input);
+                return root;
+            }
+        }
+        else if (choice == 2)
+        {
+            // create_directories makes the folder and any missing parents.
+            error_code ec;
+            fs::create_directories(target, ec);
+            if (ec)
+            {
+                cout << "Could not create folder: " << target << endl;
+                continue;
+            }
+            Node *root = loadTree(target);
+            if (root != nullptr)
+            {
+                target = fs::canonical(target);
+                return root;
+            }
+        }
+        else if (choice == 3)
+        {
+            return nullptr;
+        }
+        else
+        {
+            cout << "Invalid choice." << endl;
+        }
+    }
+}
 // Clears terminal screen and moves cursor to top left.
 void clearScreen()
 {
@@ -59,9 +112,16 @@ int main(int argc, char *argv[])
     // Build the tree. If the folder doesn't exist, quit with an error code.
     Node *root = loadTree(target);
     if (root == nullptr)
-        return 1;
-    // Store the full path so later relative paths and the safety checks work.
-    target = fs::canonical(target);
+    {
+        root = chooseStartFolder(target);
+        if (root == nullptr)
+            return 1; // User chose to exit.
+    }
+    else
+    {
+        // Store the full path so later relative paths and the safety checks work.
+        target = fs::canonical(target);
+    }
 
     // Holds choice
     int choice;

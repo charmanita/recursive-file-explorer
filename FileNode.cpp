@@ -100,9 +100,9 @@ void printTree(const Node *node, int depth)
 {
     cout << string(depth * 2, ' ') << node->name;
     if (node->isDir)
-        cout << "/ (" << totalSize(node) << ")";
+        cout << "/ (" << formatSize(totalSize(node)) << ")";
     else
-        cout << " (" << node->size << ")";
+        cout << " (" << formatSize(totalSize(node->size)) << ")";
     cout << endl;
 
     for (const Node *c = node->firstChild; c != nullptr; c = c->nextSibling)
