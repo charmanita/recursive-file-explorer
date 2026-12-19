@@ -28,11 +28,16 @@ void addChild(Node *parent, Node *child)
     }
 }
 
-// buildFromPath builds filesystem using filesystem header.
-Node *buildFromPath(const fs::path &p)
+// Recursive function that counts how many items that have been indexed.
+static Node *build(const fs::path &p, uintmax_t &count)
 {
+    // Show progress every 100 items so program doesn't look stuck.
+    count++;
+    if (count % 100 == 0)
+        cout << "\rIndexing files..." << count << " items" << flush;
+
     error_code ec;
-    // Don't follow symlinks (a link to a parent folder would recurse forever).
+    // Don't follow symlinks, as it would recurse forever.
     if (fs::is_symlink(p, ec))
         return makeFile(p.filename().string(), 0);
 
@@ -46,15 +51,29 @@ Node *buildFromPath(const fs::path &p)
     // Recursive case: a directory.
     Node *dir = makeDir(p.filename().string());
     vector<fs::path> entries;
+
     for (fs::directory_iterator it(p, ec), end; !ec && it != end; it.increment(ec))
         entries.push_back(it->path());
     sort(entries.begin(), entries.end());
 
     for (const auto &e : entries)
-        addChild(dir, buildFromPath(e));
+        addChild(dir, build(e, count));
 
     return dir;
 }
+
+// buildFromPath builds filesystem using filesystem header.
+Node *buildFromPath(const fs::path &p)
+{
+    uintmax_t count = 0;
+    Node *root = build(p, count);
+
+    // If progress was shown, replace it with a final message on the same line.
+    if (count >= 100)
+        cout << "\rIndexed " << count << " items.          " << endl;
+    return root;
+}
+
 // Converts a byte count to a readable string like "1.5 GB".
 string formatSize(uintmax_t bytes)
 {
