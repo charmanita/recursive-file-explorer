@@ -30,6 +30,20 @@ bool prompt(const string &message, string &input)
     return static_cast<bool>(getline(cin, input));
 }
 
+// Clears terminal screen and moves cursor to top left.
+void clearScreen()
+{
+    cout << "\033[2J\033[H" << flush;
+}
+
+// Pause function waits for user to press enter so they can read output.
+void pause()
+{
+    cout << "\nPress Enter to continue...";
+    string dummy;
+    getline(cin, dummy);
+}
+
 int main(int argc, char *argv[])
 {
     fs::path target = (argc > 1) ? argv[1] : "test_folder";
@@ -44,9 +58,10 @@ int main(int argc, char *argv[])
     // Making menu
     do
     {
-        printBar(50);
-        centerText("RECURSIVE FILE EXPLORER - Hunter Roberson (Charmanita)", 50);
-        printBar(50);
+        clearScreen();
+        printBar(54);
+        centerText("RECURSIVE FILE EXPLORER - Hunter Roberson (Charmanita)", 54);
+        printBar(54);
 
         displayMenu(); // Displays menu using utilities.
 
@@ -199,9 +214,14 @@ int main(int argc, char *argv[])
             }
 
             bool isDir = fs::is_directory(delPath, ec);
-            if (wantFile && !isDir)
+            if (wantFile && isDir)
             {
                 cout << "Not a file: " << delPath << endl;
+                break;
+            }
+            if (wantFolder && !isDir)
+            {
+                cout << "Not a folder: " << delPath << endl;
                 break;
             }
 
@@ -229,7 +249,7 @@ int main(int argc, char *argv[])
                     cout << "Could not delete file: " << delPath << endl;
                     break;
                 }
-                cout << "Delete file: " << delPath << endl;
+                cout << "Deleted file: " << delPath << endl;
             }
 
             Node *newRoot = loadTree(target);
@@ -251,6 +271,8 @@ int main(int argc, char *argv[])
             cout << "Invalid input for menu. Please choose 1-9.\n";
             break;
         }
+        if (choice != 9)
+            pause();
     } while (choice != 9);
 
     freeTree(root);
