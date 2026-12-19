@@ -18,9 +18,10 @@ struct Node
 };
 
 Node *makeDir(const string &name);
-Node *makeFile(const string &name, int size);
+Node *makeFile(const string &name, uintmax_t size);
+string formatSize(uintmax_t bytes);
 void addChild(Node *parent, Node *child);
-int totalSize(const Node *node);
+uintmax_t totalSize(const Node *node);
 void printTree(const Node *node, int depth);
 void freeTree(Node *node);
 Node *buildFromPath(const filesystem::path &p);

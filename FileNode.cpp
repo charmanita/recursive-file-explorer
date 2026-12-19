@@ -55,7 +55,27 @@ Node *buildFromPath(const fs::path &p)
 
     return dir;
 }
+// Converts a byte count to a readable string like "1.5 GB".
+string formatSize(uintmax_t bytes)
+{
+    const char *units[] = {"B", "KB", "MB", "GB", "TB"};
+    double size = static_cast<double>(bytes);
+    int unit = 0;
 
+    // Divide by 1024 until number is small enough or run out of units.
+    while (size >= 1024 && unit < 4)
+    {
+        size /= 1024;
+        unit++;
+    }
+
+    ostringstream out;
+    if (unit == 0)
+        out << bytes << " B"; // Plain bytes do not need decimals.
+    else
+        out << fixed << setprecision(2) << size << " " << units[unit];
+    return out.str();
+}
 // printTree function prints the tree of files.
 void printTree(const Node *node, int depth)
 {

@@ -89,7 +89,7 @@ int main(int argc, char *argv[])
 
         case 2:
             // Adds up every file in the tree.
-            cout << totalSize(root) << " bytes" << endl;
+            cout << formatSize(totalSize(root)) << " (" << totalSize(root) << " bytes)" << endl;
             break;
 
         case 3:
