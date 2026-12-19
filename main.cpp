@@ -13,13 +13,16 @@ namespace fs = filesystem; // Using fs as a shortcut for filesystem header.
 // Builds a new tree for target. Returns nullptr if the path can't be used.
 Node *loadTree(const fs::path &target)
 {
+    // error_code collects any error instead of throwing exception.
     error_code ec;
     fs::path clean = fs::canonical(target, ec); // Absolute and clean, fails if not found.
     if (ec)
     {
+        // Path does not exist, tell user and the program does not build anything.
         cout << "Path not found: " << target << endl;
         return nullptr;
     }
+    // Recursively read folder from disk and puts into a tree of nodes.
     return buildFromPath(clean);
 }
 
@@ -27,12 +30,16 @@ Node *loadTree(const fs::path &target)
 bool prompt(const string &message, string &input)
 {
     cout << message;
+    // getline reads whole line (spaces included) into input.
+    // The stream converts to false if reading failed, such as at end of input.
     return static_cast<bool>(getline(cin, input));
 }
 
 // Clears terminal screen and moves cursor to top left.
 void clearScreen()
 {
+    // \033[2J erases screen, \033[H moves cursor to top left.
+    // flush makes sure the codes are sent right away.
     cout << "\033[2J\033[H" << flush;
 }
 
@@ -40,22 +47,26 @@ void clearScreen()
 void pause()
 {
     cout << "\nPress Enter to continue...";
-    string dummy;
-    getline(cin, dummy);
+    string dummy;        // The text typed is thrown away.
+    getline(cin, dummy); // Blocks until the user presses Enter.
 }
 
 int main(int argc, char *argv[])
 {
+    // Use the folder given on the command line, or test_folder if none was given.
     fs::path target = (argc > 1) ? argv[1] : "test_folder";
 
+    // Build the tree. If the folder doesn't exist, quit with an error code.
     Node *root = loadTree(target);
     if (root == nullptr)
         return 1;
+    // Store the full path so later relative paths and the safety checks work.
     target = fs::canonical(target);
 
     // Holds choice
     int choice;
     // Making menu
+    // Do-while loop runs the menu at least once and repeats until the user chooses the number 9 to exit.
     do
     {
         clearScreen();
@@ -77,26 +88,35 @@ int main(int argc, char *argv[])
             break;
 
         case 2:
+            // Adds up every file in the tree.
             cout << totalSize(root) << " bytes" << endl;
             break;
 
         case 3:
         {
+            // Braces give this case its own scope so "term" can be declared.
             string term;
+
+            /* && stops at the first false part: read a term, make sure it isn't empty.
+               then search. search() prints the matches and returns how many it found. */
+
             if (prompt("Name contains: ", term) && !term.empty() && search(root, term, root->name) == 0)
                 cout << "Well, looks like there's no matches, you may have typed it incorrectly. Please try again." << endl;
             break;
         }
         case 4:
         {
+            // Open another folder.
             string input;
+            // Leave case if input ended or user typed nothing.
             if (!prompt("Path: ", input) || input.empty())
                 break;
             fs::path next = target / input; // Absolute input replaces target.
+            // Build the new tree first, so a bad path doesn't lose the current one.
             Node *newRoot = loadTree(next);
             if (newRoot != nullptr)
             {
-                freeTree(root);
+                freeTree(root); // free old tree before replacing it.
                 root = newRoot;
                 target = fs::canonical(next);
             }
@@ -104,6 +124,7 @@ int main(int argc, char *argv[])
         }
         case 5:
         {
+            // Refresh: rebuild the tree for the same folder to pick up changes on disk.
             Node *newRoot = loadTree(target);
             if (newRoot != nullptr)
             {
@@ -115,6 +136,7 @@ int main(int argc, char *argv[])
         }
         case 6:
         {
+            // Create file or folder.
             string kind;
             if (!prompt("Create file or folder? (file/folder): ", kind) || kind.empty())
                 break;
@@ -122,15 +144,17 @@ int main(int argc, char *argv[])
             string name;
             if (!prompt("Name (relative to current folder): ", name) || name.empty())
                 break;
-
+            // "/" joins paths, so this is the current folder plus the name.
             fs::path newPath = target / name;
             error_code ec;
 
             if (kind == "file")
             {
+                // Create any missing parent folders first (like "docs/notes.txt").
                 if (!newPath.parent_path().empty())
                     fs::create_directories(newPath.parent_path(), ec);
 
+                // Opening a ofstream creates empty file.
                 ofstream out(newPath);
                 if (!out)
                 {
@@ -142,6 +166,10 @@ int main(int argc, char *argv[])
             }
             else if (kind == "folder")
             {
+
+                /* create_directories returns false if the folder already exists,
+                   which is alright. It only fails if ec holds an error. */
+
                 if (!fs::create_directories(newPath, ec) && ec)
                 {
                     cout << "Could not create folder: " << newPath << endl;
@@ -155,6 +183,7 @@ int main(int argc, char *argv[])
                 break;
             }
 
+            // Rebuild the tree so the new item shows up.
             Node *newRoot = loadTree(target);
             if (newRoot != nullptr)
             {
@@ -165,10 +194,11 @@ int main(int argc, char *argv[])
         }
         case 7:
         {
+            // Delete a file or folder.
             string kind;
             if (!prompt("Delete file or folder? (file/folder): ", kind) || kind.empty())
                 break;
-
+            // Remember what the user asked for, and reject anything else.
             bool wantFile = (kind == "file");
             bool wantFolder = (kind == "folder");
             if (!wantFile && !wantFolder)
@@ -181,6 +211,8 @@ int main(int argc, char *argv[])
             if (!prompt("Name to delete (relative to current folder): ", name) || name.empty())
                 break;
 
+            // weakly_canonical cleans up path (like removing "..") even if it does not exist.
+
             error_code ec;
             fs::path delPath = fs::weakly_canonical(target / name, ec);
             if (ec || !fs::exists(delPath, ec))
@@ -189,13 +221,17 @@ int main(int argc, char *argv[])
                 break;
             }
 
+            // Safety check 1: Never delete the folder you're currently in.
             if (delPath == target)
             {
                 cout << "Cannot delete the current root folder.\n";
                 break;
             }
 
-            // Keep deletions inside the active directory.
+            /* Safety check 2: Keep deletions inside the active directory.
+               Walk both paths piece by piece. Every piece of target must match the start
+               of delPath, so "../something" is refused after weakly_canonical cleans it.
+            */
             auto targetIt = target.begin();
             auto delIt = delPath.begin();
             bool insideTarget = true;
@@ -213,6 +249,7 @@ int main(int argc, char *argv[])
                 break;
             }
 
+            // Make sure item type is the one that the user set.
             bool isDir = fs::is_directory(delPath, ec);
             if (wantFile && isDir)
             {
@@ -227,6 +264,7 @@ int main(int argc, char *argv[])
 
             if (wantFolder)
             {
+                // Deleting a folder removes everything inside it, so ask first.
                 string confirm;
                 if (!prompt("Delete folder and all its contents? (Y/N): ", confirm) || (confirm != "y" && confirm != "Y"))
                 {
@@ -234,6 +272,7 @@ int main(int argc, char *argv[])
                     break;
                 }
 
+                // remove_all deletes the folder and returns how many items it removed.
                 auto removed = fs::remove_all(delPath, ec);
                 if (ec)
                 {
@@ -244,6 +283,7 @@ int main(int argc, char *argv[])
             }
             else
             {
+                // remove deletes a single file.
                 if (!fs::remove(delPath, ec) || ec)
                 {
                     cout << "Could not delete file: " << delPath << endl;
@@ -252,6 +292,7 @@ int main(int argc, char *argv[])
                 cout << "Deleted file: " << delPath << endl;
             }
 
+            // Rebuild tree so deleted item disappears.
             Node *newRoot = loadTree(target);
             if (newRoot != nullptr)
             {
@@ -261,20 +302,25 @@ int main(int argc, char *argv[])
             break;
         }
         case 8:
+            // Shows the help text from help.txt
             help();
             break;
         case 9:
+            // Goodbye message, then loop condition below ends loop.
             cout << "Thanks for checking out my program! - Hunter Roberson (Charmanita)\n";
             break;
 
         default:
+            // Any number outside of 1-9.
             cout << "Invalid input for menu. Please choose 1-9.\n";
             break;
         }
+        // Let user read output before the next loop clears screen.
         if (choice != 9)
             pause();
     } while (choice != 9);
 
+    // Free the whole tree before program ends.
     freeTree(root);
     return 0;
 }
